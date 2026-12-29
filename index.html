@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فورم تجريبي — إزاي البيانات بتوصل</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--ink:#12161c;--muted:#66707d;--line:#e3e7ec;--accent:#1a7f5a;--accent2:#e8f5ef}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,Arial,sans-serif;line-height:1.7}
+  .wrap{max-width:640px;margin:0 auto;padding:18px 14px 40px}
+  header{padding:6px 0 14px}
+  h1{font-size:22px;margin:0 0 6px}
+  h2{font-size:16px;margin:0 0 10px}
+  p{margin:0 0 10px}
+  .muted{color:var(--muted);font-size:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+  label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
+  input,textarea{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fbfcfd;color:var(--ink)}
+  input:focus,textarea:focus{outline:2px solid var(--accent2);border-color:var(--accent)}
+  textarea{min-height:84px;resize:vertical}
+  button{font:inherit;font-size:17px;font-weight:700;width:100%;padding:13px;border:0;border-radius:12px;background:var(--accent);color:#fff;margin-top:16px}
+  button:disabled{opacity:.6}
+  #msg{margin-top:12px;font-size:15px;min-height:22px}
+  .ok{color:var(--accent);font-weight:700}
+  .err{color:#b3261e;font-weight:700}
+  pre{direction:ltr;text-align:left;background:#0f1720;color:#d7e2ee;padding:12px;border-radius:10px;overflow:auto;font-size:12.5px;line-height:1.5;margin:0}
+  nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
+  nav a{flex:1;min-width:140px;text-align:center;text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px;color:var(--ink);font-weight:600;font-size:14px}
+  nav a.main{background:var(--accent2);border-color:#bfe3d3;color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>فورم تجريبي</h1>
+    <p class="muted">اكتب أي حاجة واضغط إرسال. البيانات بتتبعت لمكان تاني، وصفحة المتابعة بتقراها من هناك.</p>
+  </header>
+
+  <div class="card">
+    <h2>١. الفورم</h2>
+    <div id="fields"></div>
+    <button id="send" type="button">إرسال</button>
+    <div id="msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>٢. اللي هيتبعت بالظبط</h2>
+    <p class="muted">ده نفس الشكل اللي بيتبعت فعليًا، بيتحدّث وانت بتكتب.</p>
+    <pre id="preview"></pre>
+  </div>
+
+  <nav>
+    <a class="main" href="activity.html">لوحة المتابعة ←</a>
+    <a href="how.html">إزاي بتحصل؟</a>
+  </nav>
+</div>
+
+<script>
+/* ============================================================
+   مكان واحد بس بيتعدل: الحقول
+   ضيف أو امسح سطر وهيتغير في الفورم ولوحة المتابعة مع بعض.
+   key = الاسم اللي البيانات بتتخزن بيه | label = اللي بيظهر
+   ============================================================ */
+const FIELDS = [
+  { key: "name", label: "الاسم", type: "text", required: true,  placeholder: "اكتب اسمك" },
+  { key: "code", label: "الكود أو الرقم", type: "text", required: true,  placeholder: "مثال: 12345" },
+  { key: "note", label: "ملاحظة", type: "textarea", required: false, placeholder: "أي حاجة تحب تضيفها" }
+];
+
+/* عنوان الخدمة اللي بتستقبل البيانات، ورقم التجربة بتاعتنا */
+const API     = "https://api.restful-api.dev/objects";
+const DEMO_ID = "demo-2026-12-29-k7m3q9";
+
+const box = document.getElementById("fields");
+const preview = document.getElementById("preview");
+const msg = document.getElementById("msg");
+const btn = document.getElementById("send");
+
+/* بناء الفورم من الحقول */
+FIELDS.forEach((f, i) => {
+  const id = "f" + i;
+  const lab = document.createElement("label");
+  lab.htmlFor = id; lab.textContent = f.label + (f.required ? " *" : "");
+  const el = document.createElement(f.type === "textarea" ? "textarea" : "input");
+  el.id = id; el.name = f.key; el.placeholder = f.placeholder || "";
+  if (f.type !== "textarea") el.type = "text";
+  el.addEventListener("input", drawPreview);
+  box.appendChild(lab); box.appendChild(el);
+});
+
+function read() {
+  const d = { demo: DEMO_ID, at: new Date().toISOString() };
+  FIELDS.forEach((f, i) => { d[f.key] = document.getElementById("f" + i).value.trim(); });
+  return d;
+}
+function drawPreview() { preview.textContent = JSON.stringify({ name: "submission", data: read() }, null, 2); }
+drawPreview();
+
+btn.addEventListener("click", async () => {
+  const data = read();
+  const missing = FIELDS.filter((f, i) => f.required && !data[f.key]);
+  if (missing.length) { msg.className = "err"; msg.textContent = "ناقص: " + missing.map(f => f.label).join("، "); return; }
+
+  btn.disabled = true; msg.className = "muted"; msg.textContent = "بيتبعت...";
+  try {
+    const res = await fetch(API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "submission", data: data })
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const saved = await res.json();
+    msg.className = "ok";
+    msg.innerHTML = "تم الإرسال ✓ — الخدمة خزّنتها بالرقم <span dir=ltr>" + saved.id.slice(0, 8) + "…</span><br><a href='activity.html'>شوفها في لوحة المتابعة</a>";
+    FIELDS.forEach((f, i) => { if (f.type !== "textarea") document.getElementById("f" + i).value = ""; });
+    drawPreview();
+  } catch (e) {
+    msg.className = "err"; msg.textContent = "مبعتش: " + e.message;
+  } finally { btn.disabled = false; }
+});
+</script>
+</body>
+</html>

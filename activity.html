@@ -56,8 +56,8 @@ const FIELDS = [
   { key: "note", label: "ملاحظة" }
 ];
 
-const API     = "https://api.restful-api.dev/objects";
-const DEMO_ID = "demo-2026-12-29-k7m3q9";
+const API    = "https://api.restful-api.dev/objects";
+const DOC_ID = "ff808181a2289a8e01a2c3334f401516";
 
 const list = document.getElementById("list");
 const count = document.getElementById("count");
@@ -74,30 +74,32 @@ function fmt(iso) {
     hour: "2-digit", minute: "2-digit", hour12: true
   });
 }
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
 
 async function load() {
   reload.disabled = true;
   try {
-    const res = await fetch(API, { cache: "no-store" });
+    const res = await fetch(API + "/" + DOC_ID, { cache: "no-store" });
     if (!res.ok) throw new Error("HTTP " + res.status);
-    const all = await res.json();
-    const mine = all
-      .filter(o => o && o.data && o.data.demo === DEMO_ID)
-      .map(o => ({ at: o.data.at || new Date(o.createdAt).toISOString(), data: o.data, id: o.id }))
-      .sort((a, b) => new Date(b.at) - new Date(a.at));
+    const doc = await res.json();
+    const items = ((doc && doc.data && doc.data.items) || [])
+      .slice()
+      .sort((a, b) => new Date(b.at) - new Date(a.at));   // الأحدث الأول
 
-    count.textContent = "عدد المرسلات: " + mine.length;
+    count.textContent = "عدد المرسلات: " + items.length;
 
-    if (!mine.length) {
+    if (!items.length) {
       list.innerHTML = '<div class="card empty">لسه مفيش حاجة وصلت.<br>افتح الفورم وابعت أول واحد.</div>';
     } else {
-      list.innerHTML = mine.map(item => {
+      list.innerHTML = items.map(item => {
         const rows = FIELDS
-          .filter(f => item.data[f.key])
-          .map(f => '<div class="kv"><b>' + f.label + ':</b> ' + esc(item.data[f.key]) + '</div>')
+          .filter(f => item[f.key])
+          .map(f => '<div class="kv"><b>' + f.label + ':</b> ' + esc(item[f.key]) + '</div>')
           .join("");
         return '<div class="card item">' +
-          '<div class="row"><span class="who">' + esc(item.data[FIELDS[0].key] || "بدون اسم") + '</span>' +
+          '<div class="row"><span class="who">' + esc(item[FIELDS[0].key] || "بدون اسم") + '</span>' +
           '<span class="when">' + fmt(item.at) + '</span></div>' + rows + '</div>';
       }).join("");
     }
@@ -106,10 +108,6 @@ async function load() {
     list.innerHTML = '<div class="card empty err">مش قادر أقرا البيانات: ' + esc(e.message) + '</div>';
     stamp.textContent = "";
   } finally { reload.disabled = false; }
-}
-
-function esc(s) {
-  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
 reload.addEventListener("click", load);

@@ -68,9 +68,9 @@ const FIELDS = [
   { key: "note", label: "ملاحظة", type: "textarea", required: false, placeholder: "أي حاجة تحب تضيفها" }
 ];
 
-/* عنوان الخدمة اللي بتستقبل البيانات، ورقم التجربة بتاعتنا */
-const API     = "https://api.restful-api.dev/objects";
-const DEMO_ID = "demo-2026-12-29-k7m3q9";
+/* الخدمة اللي بتستقبل، ورقم الملف اللي فيه كل الردود */
+const API    = "https://api.restful-api.dev/objects";
+const DOC_ID = "ff808181a2289a8e01a2c3334f401516";
 
 const box = document.getElementById("fields");
 const preview = document.getElementById("preview");
@@ -90,11 +90,11 @@ FIELDS.forEach((f, i) => {
 });
 
 function read() {
-  const d = { demo: DEMO_ID, at: new Date().toISOString() };
+  const d = { at: new Date().toISOString() };
   FIELDS.forEach((f, i) => { d[f.key] = document.getElementById("f" + i).value.trim(); });
   return d;
 }
-function drawPreview() { preview.textContent = JSON.stringify({ name: "submission", data: read() }, null, 2); }
+function drawPreview() { preview.textContent = JSON.stringify(read(), null, 2); }
 drawPreview();
 
 btn.addEventListener("click", async () => {
@@ -104,15 +104,23 @@ btn.addEventListener("click", async () => {
 
   btn.disabled = true; msg.className = "muted"; msg.textContent = "بيتبعت...";
   try {
-    const res = await fetch(API, {
-      method: "POST",
+    /* ١) بنقرا الملف اللي فيه الردود */
+    const doc = await (await fetch(API + "/" + DOC_ID, { cache: "no-store" })).json();
+    const items = (doc && doc.data && doc.data.items) || [];
+
+    /* ٢) بنزوّد ردنا على الآخر */
+    items.push(data);
+
+    /* ٣) بنحفظ الملف تاني بالردود كلها */
+    const res = await fetch(API + "/" + DOC_ID, {
+      method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "submission", data: data })
+      body: JSON.stringify({ name: "formdemo-log", data: { items: items } })
     });
     if (!res.ok) throw new Error("HTTP " + res.status);
-    const saved = await res.json();
+
     msg.className = "ok";
-    msg.innerHTML = "تم الإرسال ✓ — الخدمة خزّنتها بالرقم <span dir=ltr>" + saved.id.slice(0, 8) + "…</span><br><a href='activity.html'>شوفها في لوحة المتابعة</a>";
+    msg.innerHTML = "تم الإرسال ✓ — بقى في الملف " + items.length + " رد<br><a href='activity.html'>شوفها في لوحة المتابعة</a>";
     FIELDS.forEach((f, i) => { if (f.type !== "textarea") document.getElementById("f" + i).value = ""; });
     drawPreview();
   } catch (e) {

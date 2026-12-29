@@ -11,7 +11,6 @@
   .wrap{max-width:680px;margin:0 auto;padding:18px 14px 40px}
   h1{font-size:22px;margin:0 0 6px}
   h2{font-size:17px;margin:26px 0 8px;padding-top:6px}
-  h3{font-size:15px;margin:18px 0 6px}
   p,li{font-size:15px}
   .muted{color:var(--muted);font-size:14px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 12px}
@@ -34,32 +33,38 @@
   <h2>الرحلة في ٤ خطوات</h2>
   <div class="card flow">
     <div class="step"><div class="num">١</div><div><b>الفورم بيجمع البيانات</b><br><span class="muted">المستخدم بيكتب في الخانات، والصفحة بتحوّلها لكائن JSON.</span></div></div>
-    <div class="step"><div class="num">٢</div><div><b>بيبعتهم بـ POST</b><br><span class="muted">طلب واحد للعنوان اللي بيستقبل، والبيانات جواه.</span></div></div>
-    <div class="step"><div class="num">٣</div><div><b>الخدمة بتستقبل وبتخزّن</b><br><span class="muted">بتردّ برقم للطلب اللي اتخزن. ده اللي بيقابله «ردود» في جوجل فورم.</span></div></div>
-    <div class="step"><div class="num">٤</div><div><b>لوحة المتابعة بتقرا بـ GET</b><br><span class="muted">بتروح لنفس العنوان، بتاخد اللي اتخزن، وبتعرضه الأحدث الأول.</span></div></div>
+    <div class="step"><div class="num">٢</div><div><b>بيقرا الملف اللي فيه الردود</b><br><span class="muted">طلب GET بسيط على عنوان الملف، وبيرجع كل الردود اللي اتخزنت قبله.</span></div></div>
+    <div class="step"><div class="num">٣</div><div><b>بيزوّد ردّه ويحفظ الملف تاني</b><br><span class="muted">طلب PUT وفيه الردود القديمة + ردّه الجديد.</span></div></div>
+    <div class="step"><div class="num">٤</div><div><b>لوحة المتابعة بتقرا بـ GET</b><br><span class="muted">بتروح لنفس العنوان، بتاخد الردود، وبتعرضها الأحدث الأول.</span></div></div>
   </div>
 
   <h2>الكود — الفورم</h2>
-  <p>ده الجزء اللي بيبعت، وهو كله اللي بيحصل لما تدوس «إرسال»:</p>
-  <pre><code>const data = { demo: DEMO_ID, at: new Date().toISOString(),
-               name: "...", code: "...", note: "..." };
+  <p>ده الجزء اللي بيحصل لما تدوس «إرسال»:</p>
+  <pre><code>// ١) اقرا الملف اللي فيه الردود
+const doc = await (await fetch(API + "/" + DOC_ID)).json();
+const items = doc.data.items || [];
 
-const res = await fetch(API, {
-  method: "POST",
+// ٢) زوّد ردّك
+items.push({ at: new Date().toISOString(), name: "...", code: "...", note: "..." });
+
+// ٣) احفظ الملف بالردود كلها
+await fetch(API + "/" + DOC_ID, {
+  method: "PUT",
   headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ name: "submission", data })
+  body: JSON.stringify({ name: "formdemo-log", data: { items } })
 });
-const saved = await res.json();   // الخدمة بترد بالرقم اللي خزّنت بيه
 </code></pre>
+  <p class="muted">ملحوظة: ده «اقرا وعدّل واكتب» (read-modify-write). لو اتنين بعتوا في نفس اللحظة ممكن واحد يضيع.
+  الخدمات الحقيقية بتحط الردود في قاعدة بيانات بتضيف السطر مرة واحدة (زي الشيت في النسخة اللي تحت).</p>
 
   <h2>الكود — لوحة المتابعة</h2>
-  <pre><code>const res = await fetch(API, { cache: "no-store" });
-const all = await res.json();
+  <pre><code>const doc = await (await fetch(API + "/" + DOC_ID, { cache: "no-store" })).json();
 
-const mine = all
-  .filter(o =&gt; o.data &amp;&amp; o.data.demo === DEMO_ID)   // بتاعتنا بس
-  .map(o =&gt; o.data)
-  .sort((a, b) =&gt; new Date(b.at) - new Date(a.at));  // الأحدث الأول
+const items = (doc.data.items || [])
+  .slice()
+  .sort((a, b) =&gt; new Date(b.at) - new Date(a.at));   // الأحدث الأول
+
+// بعد كده بنرسم كل واحد في كارت
 </code></pre>
 
   <h2>عايز تغيّر الحقول؟</h2>
@@ -74,13 +79,13 @@ const mine = all
 
   <h2>وين البيانات دلوقتي؟</h2>
   <div class="warn">
-    النسخة دي بتحفظ على <span dir="ltr">api.restful-api.dev</span> — خدمة تجارب مجانية ومفتوحة،
-    مش محتاجة حساب ومش مضمونة (بتتصفّر أحيانًا وأي حد يقدر يقرا منها).
-    مناسبة للتجربة، وممنوع تحط فيها بيانات حقيقية أو أرقام طلاب.
+    في ملف واحد على <span dir="ltr">api.restful-api.dev</span> — خدمة تجارب مجانية ومفتوحة، مش محتاجة حساب.
+    أي حد يعرف رقم الملف يقدر يقراه أو يعدّله، والخدمة ممكن تتصفّر. مناسبة للتجربة بس، وممنوع تحط فيها
+    بيانات حقيقية أو أرقام طلاب.
   </div>
 
   <h2>تخليها على حسابك انت (نفس شكل جوجل فورم)</h2>
-  <p>لو عايز البيانات في شيت بتاعك انت، الخدمة تبقى سكربت صغير على جوجل، والخطوات:</p>
+  <p>لو عايز الردود في شيت بتاعك انت، الخدمة تبقى سكربت صغير على جوجل، والخطوات:</p>
   <ol>
     <li>افتح <span dir="ltr">script.google.com</span> واعمل مشروع جديد.</li>
     <li>اعمل شيت جديد على درايف، وخد رقمه من اللينك (بين <span dir="ltr">/d/</span> و <span dir="ltr">/edit</span>).</li>
@@ -91,28 +96,25 @@ const mine = all
   <pre><code>const SHEET_ID = "حط رقم الشيت هنا";
 const SHEET    = "Sheet1";
 
-function doPost(e) {
-  const body = JSON.parse(e.postData.contents);
-  const d = body.data || {};
+function doPost(e) {                       // الفورم بيبعت هنا
+  const d = JSON.parse(e.postData.contents);
   const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName(SHEET);
   sheet.appendRow([new Date(), d.name || "", d.code || "", d.note || ""]);
-  return ContentService
-    .createTextOutput(JSON.stringify({ ok: true }))
+  return ContentService.createTextOutput(JSON.stringify({ ok: true }))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-function doGet() {
+function doGet() {                         // لوحة المتابعة بتقرا هنا
   const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName(SHEET);
   const rows = sheet.getDataRange().getValues().slice(1).map(r =&gt; ({
-    at: new Date(r[0]).toISOString(),
-    name: r[1], code: r[2], note: r[3]
+    at: new Date(r[0]).toISOString(), name: r[1], code: r[2], note: r[3]
   }));
-  return ContentService
-    .createTextOutput(JSON.stringify(rows))
+  return ContentService.createTextOutput(JSON.stringify(rows))
     .setMimeType(ContentService.MimeType.JSON);
 }
 </code></pre>
-  <p class="muted">بعد كده الشيت هو «الردود»، واللينك اللي بيستقبل هو الفورم. ولوحة المتابعة تفضل زي ما هي، بس بدّل <span dir="ltr">API</span> وامسح فلتر <span dir="ltr">demo</span>.</p>
+  <p class="muted">بعد كده الشيت هو «الردود»، واللينك اللي بيستقبل هو الفورم. في لوحة المتابعة بدّل <span dir="ltr">API</span>
+  بلينك السكربت، واقرا الردود على طول من غير <span dir="ltr">DOC_ID</span>.</p>
 
   <nav>
     <a href="index.html">الفورم</a>
